@@ -68,7 +68,8 @@ class DocumentContentTest {
                 mock(docflow_backend.service.EmbeddingService.class));
 
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new DocumentController(documentService))
+                .standaloneSetup(new DocumentController(documentService,
+                        mock(docflow_backend.service.IngestionService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
     }

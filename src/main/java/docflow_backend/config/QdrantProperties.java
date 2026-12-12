@@ -15,7 +15,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * 3. 它是普通 POJO，测试里可以直接 new 出来构造客户端，不必起 Spring 容器。
  *
  * 默认值策略与 DB_PASSWORD / DASHSCOPE_API_KEY 一致：真实值住环境变量，
- * 文件里只有占位符——本地开发 localhost 直连无需任何配置。
+ * 文件里只有占位符——本地开发 127.0.0.1 直连无需任何配置。
  * Qdrant 本地单机不需要 API Key（留空即匿名），生产或 Qdrant Cloud 必须设置。
  *
  * 注意 vectorDimension：值来自 spring.ai.openai.embedding.dimensions 的引用
@@ -25,8 +25,10 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "docflow.qdrant")
 public class QdrantProperties {
 
-    /** Qdrant 服务器地址。本地默认 localhost，生产填内网域名或 Qdrant Cloud 地址。 */
-    private String host = "localhost";
+    /** Qdrant 服务器地址。本地默认 127.0.0.1（不用 localhost：IPv6 解析坑，见
+     *  application.properties 里 docflow.qdrant.host 的注释），生产填内网域名或
+     *  Qdrant Cloud 地址。 */
+    private String host = "127.0.0.1";
 
     /** gRPC 端口（Java 客户端走这里）。Qdrant 默认 6334；REST 6333 是给
      *  HTTP API / Dashboard 用的，别混淆——连错端口客户端会一直连接失败。 */

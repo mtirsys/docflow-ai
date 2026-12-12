@@ -5,10 +5,11 @@ import docflow_backend.dto.DocumentContentResponse;
 import docflow_backend.dto.DocumentDownload;
 import docflow_backend.dto.DocumentRequest;
 import docflow_backend.dto.DocumentPageResponse;
+import docflow_backend.dto.IngestionResponse;
 import docflow_backend.dto.UploadCheckResponse;
-import docflow_backend.dto.UploadResponse;
 import docflow_backend.model.Document;
 import docflow_backend.service.DocumentService;
+import docflow_backend.service.IngestionService;
 import jakarta.validation.Valid;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
@@ -35,9 +36,12 @@ import java.util.Map;
 public class DocumentController {
 
     private final DocumentService documentService;
+    private final IngestionService ingestionService;
 
-    public DocumentController(DocumentService documentService) {
+    public DocumentController(DocumentService documentService,
+                              IngestionService ingestionService) {
         this.documentService = documentService;
+        this.ingestionService = ingestionService;
     }
 
     @PostMapping
@@ -75,13 +79,24 @@ public class DocumentController {
     }
 
     /**
-     * Day 16：完整上传由 Service 统一协调：校验、实际落盘、元数据入库及失败补偿。
+     * Day 16 建立上传接口；Day 32 起接上"一条龙"：上传成功后自动完成
+     * 解析 → 清洗 → 分块 → MySQL → 向量化 → Qdrant，不再需要手动调
+     * POST /{id}/chunks（老接口保留，语义不变，重复调用依然幂等）。
+     *
+     * 编排全部在 IngestionService（业务不进 Controller 的老规矩不变）：
+     * - 第 1 步（校验/落盘/元数据）失败 → 400/500，与 Day 16 语义完全一致；
+     * - 第 2/3 步失败 → 仍返回 201（上传本身成功了），status 字段如实交代
+     *   CHUNK_FAILED / EMBED_FAILED，失败原因在 message——客户端一个字段分流。
+     *
+     * 响应换成 IngestionResponse：多带 chunkCount / storedPoints / status，
+     * 让用户一眼看到"这篇文档处理到哪一步、能不能被检索到"。
      */
     @PostMapping("/upload")
-    public ResponseEntity<UploadResponse> upload(
+    public ResponseEntity<IngestionResponse> upload(
             @RequestParam("file") MultipartFile file) {
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(documentService.upload(file));
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ingestionService.uploadAndProcess(file));
     }
 
     /**

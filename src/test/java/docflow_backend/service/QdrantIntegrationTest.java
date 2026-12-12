@@ -68,7 +68,8 @@ class QdrantIntegrationTest {
         props.setVectorDimension(DIM);
 
         qdrantClient = new QdrantClient(
-                QdrantGrpcClient.newBuilder("localhost", 6334, false).build());
+                // 127.0.0.1 而非 localhost：Qdrant 只监听 IPv4，localhost 可能被解析成 IPv6 [::1] 而连接失败
+                QdrantGrpcClient.newBuilder("127.0.0.1", 6334, false).build());
         storeService = new QdrantVectorStoreService(qdrantClient, props);
     }
 

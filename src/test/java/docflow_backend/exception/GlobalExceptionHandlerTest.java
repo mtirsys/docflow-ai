@@ -47,7 +47,8 @@ class GlobalExceptionHandlerTest {
         validator.afterPropertiesSet();
 
         mockMvc = MockMvcBuilders
-                .standaloneSetup(new DocumentController(documentService))
+                .standaloneSetup(new DocumentController(documentService,
+                        mock(docflow_backend.service.IngestionService.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setValidator(validator)
                 .build();

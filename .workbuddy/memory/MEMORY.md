@@ -24,6 +24,14 @@
 - 跑集成测试的命令行覆盖写法是 `"-Dsurefire.excludedGroups="`（属性名带 surefire. 前缀才生效；`-DexcludedGroups=` 是 Day 28 踩过的不生效写法）。SeedDocument/VectorizeDocument 两个测试头注释里仍写着旧写法，待用户同意后修正。
 - Day 30 起有 ChatModel：`spring.ai.openai.chat.model=qwen3.7-plus`、`temperature=0.2`，与 embedding 复用同一百炼 base-url/api-key。ChatService 只做编排（检索→Prompt→生成→sources），检索细节全在 SearchService。
 
+## Day 32：上传自动入库（一条龙）
+
+- 新增 `IngestionService`（编排 upload→chunkAndSave→embedAndStore）+ `IngestionResponse`（documentId/chunkCount/storedPoints/status/message）+ `DocumentMapper.updateStatus(id,status)`。DocumentController 构造器注入 IngestionService，upload() 委托 uploadAndProcess。
+- **为什么独立成类**：VectorizationService 构造器已依赖 DocumentService，若 DocumentService 再反向依赖 VectorizationService 就循环依赖，Spring 启动报错。新类站在两者之上编排，两者零修改。
+- **status 三新值**：`VECTORIZED` / `CHUNK_FAILED` / `EMBED_FAILED`（复用 documents.status 现有列，不建新列）。失败语义：第 2 步失败→201+CHUNK_FAILED（文件元数据保留作排障证据）；第 3 步失败→201+EMBED_FAILED（chunks 是有效数据保留）；第 1 步失败→原样抛异常（400/500）。同步执行，不上异步。
+- **重复处理幂等**：重新上传=新 UUID 新文档；重新分块=MySQL 先删后插；重新向量化=Qdrant 先删后写，Point ID=chunk 主键（同块永远覆盖同条）。
+- 验收：168 单测全绿；真实联调 PDF/DOCX/损坏/重复四场景 + RAG 检索命中（sources 带 documentId+chunkId+score）全部通过。
+
 ## 环境级配置（2026-11-14 起）
 
 - **Maven 走阿里云镜像**：`C:\Users\ye\.m2\settings.xml`（mirrorOf=central → maven.aliyun.com/repository/public）。原因：本机直连 Maven Central 反复超时，DNS 解析出可疑 IP 28.0.0.120。不再需要时删该文件即恢复直连。
